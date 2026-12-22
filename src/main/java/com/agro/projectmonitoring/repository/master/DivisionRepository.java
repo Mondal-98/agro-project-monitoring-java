@@ -3,13 +3,12 @@ package com.agro.projectmonitoring.repository.master;
 import com.agro.projectmonitoring.entity.master.Division;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.UUID;
 
-public interface DivisionRepository extends JpaRepository<Division, UUID> {
+public interface DivisionRepository extends MasterRepository<Division> {
     @Query("""
             select d from Division d
             where (:active is null or d.active = :active)

@@ -3,13 +3,12 @@ package com.agro.projectmonitoring.repository.master;
 import com.agro.projectmonitoring.entity.master.ProjectType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.UUID;
 
-public interface ProjectTypeRepository extends JpaRepository<ProjectType, UUID> {
+public interface ProjectTypeRepository extends MasterRepository<ProjectType> {
     @Query("""
             select d from ProjectType d
             where (:active is null or d.active = :active)

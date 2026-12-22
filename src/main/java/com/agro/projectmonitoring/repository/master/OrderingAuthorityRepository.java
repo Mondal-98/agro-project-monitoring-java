@@ -3,13 +3,12 @@ package com.agro.projectmonitoring.repository.master;
 import com.agro.projectmonitoring.entity.master.OrderingAuthority;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.UUID;
 
-public interface OrderingAuthorityRepository extends JpaRepository<OrderingAuthority, UUID> {
+public interface OrderingAuthorityRepository extends MasterRepository<OrderingAuthority> {
     @Query("""
             select d from OrderingAuthority d
             where (:active is null or d.active = :active)
