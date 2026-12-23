@@ -17,7 +17,7 @@ public record ProjectDraftResponse(
         UUID id, Long version, ProjectSubmissionStatus submissionStatus,
         String projectName, ProjectEntryType entryType, boolean csr, String projectCode,
         String legacyReference, String financialYear, ProjectPriority priority, String description,
-        UUID divisionId, UUID projectTypeId, UUID schemeId, UUID orderingAuthorityId, UUID executingAgencyId,
+        UUID divisionId, String projectType, UUID schemeId, UUID orderingAuthorityId, UUID executingAgencyId,
         List<ProjectLocation> locations, ProjectFinancial financial, ProjectTimeline timeline,
         List<Officer> officers, List<ProjectDocument> documents, UUID sanctionDocumentId,
         UUID createdBy, UUID updatedBy, Instant createdAt, Instant updatedAt

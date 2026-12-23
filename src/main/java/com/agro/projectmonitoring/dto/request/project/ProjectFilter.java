@@ -23,7 +23,8 @@ public class ProjectFilter {
     private ProjectStatus projectStatus;
     private ReportingFrequency reportingFrequency;
     private UUID divisionId;
-    private UUID projectTypeId;
+    @Size(max = 150)
+    private String projectType;
     private UUID schemeId;
     private UUID orderingAuthorityId;
     private UUID executingAgencyId;

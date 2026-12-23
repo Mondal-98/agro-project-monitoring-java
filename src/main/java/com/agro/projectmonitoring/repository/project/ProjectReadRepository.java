@@ -29,14 +29,13 @@ public class ProjectReadRepository {
     };
     private static final String SELECT = """
             SELECT p.id, p.project_code, p.project_name, p.financial_year, p.entry_type, p.is_csr AS csr,
-                   p.priority, t.project_status, d.name AS division_name, pt.name AS project_type_name,
+                   p.priority, t.project_status, d.name AS division_name, p.project_type,
                    s.name AS scheme_name, oa.name AS ordering_authority_name, ea.name AS executing_agency_name,
                    site.district, site.site_name, f.sanctioned_amount, f.work_order_value,
                    t.physical_progress, t.financial_progress, t.work_order_start_date, t.expected_completion_date,
                    p.updated_at
             FROM projects p
             LEFT JOIN divisions d ON d.id = p.division_id
-            LEFT JOIN project_types pt ON pt.id = p.project_type_id
             LEFT JOIN schemes s ON s.id = p.scheme_id
             LEFT JOIN ordering_authorities oa ON oa.id = p.ordering_authority_id
             LEFT JOIN executing_agencies ea ON ea.id = p.executing_agency_id
@@ -102,7 +101,10 @@ public class ProjectReadRepository {
             equal("p.priority", "priority", f.getPriority());
             equal("p.is_csr", "csr", f.getCsr());
             equal("p.division_id", "division", f.getDivisionId());
-            equal("p.project_type_id", "type", f.getProjectTypeId());
+            if (f.getProjectType() != null && !f.getProjectType().isBlank()) {
+                sql.append(" AND LOCATE(:projectType, LOWER(p.project_type)) > 0");
+                params.put("projectType", f.getProjectType().strip().toLowerCase(Locale.ROOT));
+            }
             equal("p.scheme_id", "scheme", f.getSchemeId());
             equal("p.ordering_authority_id", "authority", f.getOrderingAuthorityId());
             equal("p.executing_agency_id", "agency", f.getExecutingAgencyId());

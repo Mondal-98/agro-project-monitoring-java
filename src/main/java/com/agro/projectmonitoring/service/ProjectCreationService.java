@@ -6,6 +6,7 @@ import com.agro.projectmonitoring.dto.request.project.ProjectLocationsRequest;
 import com.agro.projectmonitoring.dto.request.project.ProjectOfficersRequest;
 import com.agro.projectmonitoring.dto.request.project.ProjectTimelineRequest;
 import com.agro.projectmonitoring.dto.response.project.ProjectDraftResponse;
+import com.agro.projectmonitoring.entity.User;
 import com.agro.projectmonitoring.entity.project.Project;
 import com.agro.projectmonitoring.enums.ProjectSubmissionStatus;
 import com.agro.projectmonitoring.enums.Role;
@@ -33,12 +34,11 @@ public class ProjectCreationService {
     private final UserRepository users;
     private final FinancialYearService years;
     private final DivisionRepository divisionRepository;
-    private final ProjectTypeRepository projectTypeRepository;
     private final SchemeRepository schemeRepository;
     private final OrderingAuthorityRepository orderingAuthorityRepository;
     private final ExecutingAgencyRepository executingAgencyRepository;
 
-    com.agro.projectmonitoring.entity.User requireActive(Jwt jwt) {
+    User requireActive(Jwt jwt) {
         return CurrentUser.requireActive(jwt, users);
     }
 
@@ -62,6 +62,11 @@ public class ProjectCreationService {
     public ProjectDraftResponse saveOfficers(Jwt jwt, UUID id, ProjectOfficersRequest request) {
         UUID actor = requireAdmin(jwt);
         Project draft = lockedDraft(id, request.version());
+        draft.replaceOfficers(resolveOfficers(request), actor);
+        return ProjectDraftMapper.toResponse(projects.saveAndFlush(draft));
+    }
+
+    EnumMap<Role, UUID> resolveOfficers(ProjectOfficersRequest request) {
         var assignments = new EnumMap<Role, UUID>(Role.class);
         for (var selection : request.officers()) {
             Role role = selection.role();
@@ -75,8 +80,7 @@ public class ProjectCreationService {
                     .filter(user -> user.getStatus() == UserStatus.ACTIVE && user.getRole() == role)
                     .orElseThrow(() -> new IllegalArgumentException("Select an active officer for " + role));
         }
-        draft.replaceOfficers(assignments, actor);
-        return ProjectDraftMapper.toResponse(projects.saveAndFlush(draft));
+        return assignments;
     }
 
     public ProjectDraftResponse saveTimeline(Jwt jwt, UUID id, ProjectTimelineRequest request) {
@@ -103,11 +107,15 @@ public class ProjectCreationService {
     public ProjectDraftResponse saveBasicInfo(Jwt jwt, UUID id, ProjectBasicInfoRequest request) {
         UUID actor = requireAdmin(jwt);
         Project draft = lockedDraft(id, request.getVersion());
+        applyBasicInfo(draft, actor, request);
+        return ProjectDraftMapper.toResponse(projects.saveAndFlush(draft));
+    }
+
+    void applyBasicInfo(Project draft, UUID actor, ProjectBasicInfoRequest request) {
         if (request.getFinancialYear() != null && !years.isSelectable(request.getFinancialYear())) {
             throw new IllegalArgumentException("Select a financial year from the available list");
         }
         checkActive(request.getDivisionId(), divisionRepository, "divisionId");
-        checkActive(request.getProjectTypeId(), projectTypeRepository, "projectTypeId");
         checkActive(request.getSchemeId(), schemeRepository, "schemeId");
         checkActive(request.getOrderingAuthorityId(), orderingAuthorityRepository, "orderingAuthorityId");
         checkActive(request.getExecutingAgencyId(), executingAgencyRepository, "executingAgencyId");
@@ -121,13 +129,12 @@ public class ProjectCreationService {
                 request.resolvePriority(draft.getPriority()),
                 request.resolveDescription(draft.getDescription()),
                 request.resolveDivisionId(draft.getDivisionId()),
-                request.resolveProjectTypeId(draft.getProjectTypeId()),
+                request.resolveProjectType(draft.getProjectType()),
                 request.resolveSchemeId(draft.getSchemeId()),
                 request.resolveOrderingAuthorityId(draft.getOrderingAuthorityId()),
                 request.resolveExecutingAgencyId(draft.getExecutingAgencyId())
         );
         draft.saveBasicInfo(info, actor);
-        return ProjectDraftMapper.toResponse(projects.saveAndFlush(draft));
     }
 
     private static void checkActive(UUID id, MasterRepository<?> repository, String field) {

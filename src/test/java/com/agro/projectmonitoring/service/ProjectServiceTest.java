@@ -52,14 +52,14 @@ class ProjectServiceTest {
         mvc = MockMvcBuilders.standaloneSetup(new ProjectController(service))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
-        for (String table : List.of("divisions", "project_types", "schemes", "ordering_authorities", "executing_agencies")) {
+        for (String table : List.of("divisions", "schemes", "ordering_authorities", "executing_agencies")) {
             db.execute("create table " + table + " (id char(36) primary key, name varchar(150))");
         }
         db.update("insert into divisions values (?, 'Central')", division.toString());
         db.execute("""
                 create table projects(id char(36) primary key, submission_status varchar, project_name varchar,
                 project_code varchar, financial_year varchar, entry_type varchar, is_csr boolean, priority varchar,
-                division_id char(36), project_type_id char(36), scheme_id char(36), ordering_authority_id char(36),
+                division_id char(36), project_type varchar(150), scheme_id char(36), ordering_authority_id char(36),
                 executing_agency_id char(36), updated_at timestamp, created_at timestamp, legacy_reference varchar)
                 """);
         db.execute("""
@@ -77,6 +77,7 @@ class ProjectServiceTest {
                 """);
         db.execute("create table project_financial_details(project_id char(36), sanctioned_amount decimal, work_order_value decimal)");
         add(first, "SUBMITTED", "Bridge", false);
+        db.update("update projects set project_type = ? where id = ?", "Canal Repair", first.toString());
         add(second, "SUBMITTED", "Canal", true);
         add(UUID.randomUUID(), "DRAFT", "Bridge", false);
         add(UUID.randomUUID(), "DISCARDED", "Bridge", false);
@@ -157,6 +158,61 @@ class ProjectServiceTest {
         assign(first, Role.JE, null, 2);
         assertTrue(service.list(jwt, filter).isEmpty());
         mvc.perform(get("/api/v1/projects/{id}", second)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void migratesExistingTypeNamesAndKeepsUnclassifiedProjects() {
+        prepareLegacyTypes();
+        removeLegacyTypes();
+        assertEquals("Legacy type", db.queryForObject("select project_type from projects where id = ?",
+                String.class, first.toString()));
+        assertNull(db.queryForObject("select project_type from projects where id = ?", String.class, second.toString()));
+        assertEquals(0, db.queryForObject("select count(*) from information_schema.tables where table_name = 'PROJECT_TYPES'", Integer.class));
+    }
+
+    @Test
+    void stopsRemovalBeforeDroppingUnverifiedTypes() {
+        prepareLegacyTypes();
+        db.update("update projects set project_type = null where id = ?", first.toString());
+        assertThrows(org.springframework.jdbc.datasource.init.ScriptStatementFailedException.class, this::removeLegacyTypes);
+        assertEquals("Legacy type", db.queryForObject(
+                "select t.name from project_types t join projects p on t.id = p.project_type_id", String.class));
+    }
+
+    private void removeLegacyTypes() {
+        var migration = new org.springframework.core.io.ClassPathResource("db/migration/V19__remove_project_type_master.sql");
+        try {
+            // H2 accepts DROP TABLE for temporary tables. Keep the applied MySQL migration unchanged.
+            var utf8 = java.nio.charset.StandardCharsets.UTF_8;
+            String sql = migration.getContentAsString(utf8)
+                    .replace("DROP TEMPORARY TABLE project_type_copy_check;", "DROP TABLE project_type_copy_check;");
+            new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
+                    new org.springframework.core.io.ByteArrayResource(sql.getBytes(utf8))).execute(db.getDataSource());
+        } catch (java.io.IOException ex) {
+            throw new java.io.UncheckedIOException(ex);
+        }
+    }
+
+    private void prepareLegacyTypes() {
+        db.execute("alter table projects drop column project_type");
+        db.execute("alter table projects add column project_type_id char(36)");
+        db.execute("create table project_types(id char(36) primary key, name varchar(150))");
+        db.execute("alter table projects add constraint fk_projects_project_type foreign key (project_type_id) references project_types(id)");
+        db.update("insert into project_types values (?, 'Legacy type')", other.toString());
+        db.update("update projects set project_type_id = ? where id = ?", other.toString(), first.toString());
+        new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
+                new org.springframework.core.io.ClassPathResource("db/migration/V18__optional_project_type_text.sql"))
+                .execute(db.getDataSource());
+        assertEquals("Legacy type", db.queryForObject("select project_type from projects where id = ?",
+                String.class, first.toString()));
+        assertNull(db.queryForObject("select project_type from projects where id = ?", String.class, second.toString()));
+    }
+
+    @Test
+    void projectTypeFilterUsesOptionalFreeText() throws Exception {
+        mvc.perform(get("/api/v1/projects").param("projectType", " REPair "))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.totalElements").value(1))
+                .andExpect(jsonPath("$.data.content[0].projectType").value("Canal Repair"));
     }
 
     @Test

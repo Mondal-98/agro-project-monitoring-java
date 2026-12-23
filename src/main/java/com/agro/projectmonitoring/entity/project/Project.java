@@ -61,9 +61,8 @@ public class Project extends BaseEntity {
     @Column(name = "division_id", length = 36)
     private UUID divisionId;
 
-    @JdbcTypeCode(SqlTypes.CHAR)
-    @Column(name = "project_type_id", length = 36)
-    private UUID projectTypeId;
+    @Column(name = "project_type", length = 150)
+    private String projectType;
 
     @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "scheme_id", length = 36)
@@ -96,9 +95,7 @@ public class Project extends BaseEntity {
     }
 
     public void addDocument(ProjectDocument document) {
-        if (submissionStatus != ProjectSubmissionStatus.DRAFT) {
-            throw new IllegalStateException("Only a draft can be edited during creation");
-        }
+        requireEditable();
         if (document.sanctionOrder() && documents.stream().anyMatch(ProjectDocument::sanctionOrder)) {
             throw new IllegalArgumentException("Remove the existing sanction order before replacing it");
         }
@@ -107,8 +104,8 @@ public class Project extends BaseEntity {
     }
 
     public void removeDocument(ProjectDocument document, UUID actor) {
-        if (submissionStatus != ProjectSubmissionStatus.DRAFT || !documents.remove(document)) {
-            throw new IllegalStateException("Document does not belong to this draft");
+        if (submissionStatus == ProjectSubmissionStatus.DISCARDED || !documents.remove(document)) {
+            throw new IllegalStateException("Document does not belong to this editable project");
         }
         updatedBy = Objects.requireNonNull(actor);
     }
@@ -117,9 +114,7 @@ public class Project extends BaseEntity {
     private ProjectTimeline timeline;
 
     public void saveTimeline(ProjectTimeline details, UUID actor) {
-        if (submissionStatus != ProjectSubmissionStatus.DRAFT) {
-            throw new IllegalStateException("Only a draft can be edited during creation");
-        }
+        requireEditable();
         if (details != null) {
             details.validateDates();
         }
@@ -133,9 +128,7 @@ public class Project extends BaseEntity {
     private ProjectFinancial financial;
 
     public void saveFinancial(ProjectFinancial details, UUID actor) {
-        if (submissionStatus != ProjectSubmissionStatus.DRAFT) {
-            throw new IllegalStateException("Only a draft can be edited during creation");
-        }
+        requireEditable();
         if (!Objects.equals(financial, details)) {
             updatedBy = Objects.requireNonNull(actor);
             financial = details;
@@ -162,9 +155,7 @@ public class Project extends BaseEntity {
     }
 
     public void replaceOfficers(Map<Role, UUID> assignments, UUID actor) {
-        if (submissionStatus != ProjectSubmissionStatus.DRAFT) {
-            throw new IllegalStateException("Only a draft can be edited during creation");
-        }
+        requireEditable();
         var current = getOfficers();
         var now = Instant.now();
         for (Role role : Role.values()) {
@@ -187,9 +178,7 @@ public class Project extends BaseEntity {
     }
 
     public void replaceLocations(List<ProjectLocation> sites, UUID actor) {
-        if (submissionStatus != ProjectSubmissionStatus.DRAFT) {
-            throw new IllegalStateException("Only a draft can be edited during creation");
-        }
+        requireEditable();
         if (sites.stream().filter(ProjectLocation::primary).count() > 1) {
             throw new IllegalArgumentException("Select at most one primary location");
         }
@@ -219,13 +208,11 @@ public class Project extends BaseEntity {
     public record BasicInfo(
             ProjectEntryType entryType, boolean csr, String projectName, String legacyReference,
             String financialYear, ProjectPriority priority, String description, UUID divisionId,
-            UUID projectTypeId, UUID schemeId, UUID orderingAuthorityId, UUID executingAgencyId
+            String projectType, UUID schemeId, UUID orderingAuthorityId, UUID executingAgencyId
     ) {}
 
     public void saveBasicInfo(BasicInfo info, UUID actor) {
-        if (submissionStatus != ProjectSubmissionStatus.DRAFT) {
-            throw new IllegalStateException("Only a draft can be edited during creation");
-        }
+        requireEditable();
         updatedBy = Objects.requireNonNull(actor);
         entryType = Objects.requireNonNull(info.entryType());
         csr = info.csr();
@@ -235,10 +222,33 @@ public class Project extends BaseEntity {
         priority = info.priority();
         description = info.description();
         divisionId = info.divisionId();
-        projectTypeId = info.projectTypeId();
+        projectType = info.projectType();
         schemeId = info.schemeId();
         orderingAuthorityId = info.orderingAuthorityId();
         executingAgencyId = info.executingAgencyId();
+    }
+
+    private void requireEditable() {
+        if (submissionStatus != ProjectSubmissionStatus.DRAFT && submissionStatus != ProjectSubmissionStatus.SUBMITTED) {
+            throw new IllegalStateException("Discarded projects cannot be edited");
+        }
+    }
+
+    @ElementCollection
+    @CollectionTable(name = "project_activity", joinColumns = @JoinColumn(name = "project_id"))
+    @OrderColumn(name = "activity_index")
+    private List<ProjectActivity> activity = new ArrayList<>();
+
+    public List<ProjectActivity> getActivity() {
+        return List.copyOf(activity);
+    }
+
+    public void recordActivity(ProjectActivity event) {
+        if (submissionStatus != ProjectSubmissionStatus.SUBMITTED) {
+            throw new IllegalStateException("Activity requires a submitted project");
+        }
+        updatedBy = event.actorId();
+        activity.add(event);
     }
 
     public void submit(String code, UUID actor) {

@@ -4,7 +4,6 @@ import java.util.List;
 
 public record ProjectFormOptionsResponse(
         List<MasterOption> divisions,
-        List<MasterOption> projectTypes,
         List<MasterOption> schemes,
         List<MasterOption> orderingAuthorities,
         List<MasterOption> executingAgencies,

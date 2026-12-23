@@ -6,7 +6,7 @@ import java.util.List;
 
 public record ProjectDetailsResponse(
         @JsonUnwrapped ProjectDraftResponse project,
-        String divisionName, String projectTypeName, String schemeName,
+        String divisionName, String schemeName,
         String orderingAuthorityName, String executingAgencyName,
         List<OfficerOption> officerDetails
 ) {}

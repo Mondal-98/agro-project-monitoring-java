@@ -44,7 +44,7 @@ public class ProjectService {
             return new OfficerOption(user.getId(), user.getFullName(), user.getEmployeeCode(), entry.getKey());
         }).toList();
         return new ProjectDetailsResponse(ProjectDraftMapper.toResponse(project), item.divisionName(),
-                item.projectTypeName(), item.schemeName(), item.orderingAuthorityName(), item.executingAgencyName(),
+                item.schemeName(), item.orderingAuthorityName(), item.executingAgencyName(),
                 officers);
     }
 }

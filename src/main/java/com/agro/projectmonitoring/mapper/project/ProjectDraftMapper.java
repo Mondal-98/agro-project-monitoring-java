@@ -11,7 +11,7 @@ public final class ProjectDraftMapper {
         return new ProjectDraftResponse(project.getId(), project.getVersion(), project.getSubmissionStatus(),
                 project.getProjectName(), project.getEntryType(), project.isCsr(), project.getProjectCode(),
                 project.getLegacyReference(), project.getFinancialYear(), project.getPriority(), project.getDescription(),
-                project.getDivisionId(), project.getProjectTypeId(), project.getSchemeId(),
+                project.getDivisionId(), project.getProjectType(), project.getSchemeId(),
                 project.getOrderingAuthorityId(), project.getExecutingAgencyId(),
                 project.getLocations(), project.getFinancial(), project.getTimeline(),
                 project.getOfficers().entrySet().stream()

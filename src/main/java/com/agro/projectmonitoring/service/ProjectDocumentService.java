@@ -33,15 +33,26 @@ public class ProjectDocumentService {
     @Transactional
     public ProjectDraftResponse upload(Jwt jwt, UUID id, ProjectDocumentRequest input, List<MultipartFile> files) {
         UUID actor = creation.requireAdmin(jwt);
+        Project draft = creation.lockedDraft(id, input.version());
+        attach(draft, actor, input, files, false);
+        return ProjectDraftMapper.toResponse(projects.saveAndFlush(draft));
+    }
+
+    void attach(Project draft, UUID actor, ProjectDocumentRequest input, List<MultipartFile> files, boolean imagesOnly) {
+        if (imagesOnly && input.sanctionOrder()) {
+            throw new ForbiddenOperationException("Progress images cannot be sanction orders");
+        }
         if (files == null || files.isEmpty() || (input.sanctionOrder() && files.size() != 1)) {
             throw new IllegalArgumentException("Select at least one file or exactly one sanction order");
         }
         if (!types.existsByIdAndActiveTrue(input.documentTypeId())) {
             throw new IllegalArgumentException("Select an active document type");
         }
-        Project draft = creation.lockedDraft(id, input.version());
         for (MultipartFile part : files) {
             var file = ProjectDocumentFile.read(part);
+            if (imagesOnly && !file.mediaType().startsWith("image/")) {
+                throw new ForbiddenOperationException("Only progress images are permitted");
+            }
             UUID fileId = UUID.randomUUID();
             draft.addDocument(new ProjectDocument(fileId, input.documentTypeId(), input.title().strip(),
                     input.memo(), input.documentDate(), input.sanctionOrder(), file.name(), file.mediaType(),
@@ -49,7 +60,6 @@ public class ProjectDocumentService {
             jdbc.update("insert into project_document_files (id, content) values (?, ?)",
                     fileId.toString(), file.content());
         }
-        return ProjectDraftMapper.toResponse(projects.saveAndFlush(draft));
     }
 
     public List<ProjectDocument> list(Jwt jwt, UUID id) {

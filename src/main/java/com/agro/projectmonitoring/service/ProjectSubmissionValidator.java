@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,26 +22,46 @@ import java.util.UUID;
 public class ProjectSubmissionValidator {
     private final FinancialYearService years;
     private final DivisionRepository divisions;
-    private final ProjectTypeRepository types;
     private final SchemeRepository schemes;
     private final OrderingAuthorityRepository authorities;
     private final ExecutingAgencyRepository agencies;
     private final UserRepository users;
     private final DocumentTypeRepository documentTypes;
 
+    public enum Section { BASIC_INFO, LOCATIONS, FINANCIAL, TIMELINE, OFFICERS, DOCUMENTS }
+
     public Map<String, String> validate(Project project) {
+        return validate(project, EnumSet.allOf(Section.class));
+    }
+
+    Map<String, String> validate(Project project, EnumSet<Section> sections) {
         var errors = new LinkedHashMap<String, String>();
+        for (var section : sections) {
+            switch (section) {
+                case BASIC_INFO -> validateBasic(project, errors);
+                case LOCATIONS -> validateLocations(project, errors);
+                case FINANCIAL -> validateFinancial(project, errors);
+                case TIMELINE -> validateTimeline(project, errors);
+                case OFFICERS -> validateOfficers(project, errors);
+                case DOCUMENTS -> validateDocuments(project, errors);
+            }
+        }
+        return errors;
+    }
+
+    private void validateBasic(Project project, Map<String, String> errors) {
         required(errors, "projectName", project.getProjectName());
         required(errors, "priority", project.getPriority());
         if (!years.isSelectable(project.getFinancialYear())) {
             errors.put("financialYear", "Choose an available financial year");
         }
         active(errors, "divisionId", project.getDivisionId(), divisions);
-        active(errors, "projectTypeId", project.getProjectTypeId(), types);
         active(errors, "schemeId", project.getSchemeId(), schemes);
         active(errors, "orderingAuthorityId", project.getOrderingAuthorityId(), authorities);
         active(errors, "executingAgencyId", project.getExecutingAgencyId(), agencies);
+    }
 
+    private void validateLocations(Project project, Map<String, String> errors) {
         var locations = project.getLocations();
         if (locations.stream().filter(ProjectLocation::primary).count() != 1) {
             errors.put("locations", "Select exactly one primary location");
@@ -56,9 +77,9 @@ public class ProjectSubmissionValidator {
                 errors.put(prefix + "block", "Provide a block or municipality");
             }
         }
-        validateFinancial(project, errors);
-        validateTimeline(project, errors);
+    }
 
+    private void validateOfficers(Project project, Map<String, String> errors) {
         var officers = project.getOfficers();
         for (Role role : List.of(Role.PROJECT_HEAD, Role.EE, Role.AE, Role.JE)) {
             UUID id = officers.get(role);
@@ -67,11 +88,13 @@ public class ProjectSubmissionValidator {
                 errors.put("officers." + role, "Select an active " + role);
             }
         }
+    }
+
+    private void validateDocuments(Project project, Map<String, String> errors) {
         var documents = project.getDocuments();
         for (int i = 0; i < documents.size(); i++) {
             active(errors, "documents[" + i + "].documentTypeId", documents.get(i).documentTypeId(), documentTypes);
         }
-        return errors;
     }
 
     private static void validateFinancial(Project project, Map<String, String> errors) {

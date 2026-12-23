@@ -32,7 +32,6 @@ class ProjectCreationServiceTest {
     private final ProjectRepository projects = mock(ProjectRepository.class);
     private final UserRepository users = mock(UserRepository.class);
     private final DivisionRepository division = mock(DivisionRepository.class);
-    private final ProjectTypeRepository projectType = mock(ProjectTypeRepository.class);
     private final SchemeRepository scheme = mock(SchemeRepository.class);
     private final OrderingAuthorityRepository orderingAuthority = mock(OrderingAuthorityRepository.class);
     private final ExecutingAgencyRepository executingAgency = mock(ExecutingAgencyRepository.class);
@@ -60,9 +59,9 @@ class ProjectCreationServiceTest {
         when(projects.saveAndFlush(draft)).thenReturn(draft);
         var clock = Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneId.of("Asia/Kolkata"));
         var service = new ProjectCreationService(projects, users, new FinancialYearService(users, clock, 2000, 1),
-                division, projectType, scheme, orderingAuthority, executingAgency);
+                division, scheme, orderingAuthority, executingAgency);
         var validator = new ProjectSubmissionValidator(new FinancialYearService(users, clock, 2000, 1),
-                division, projectType, scheme, orderingAuthority, executingAgency, users, documentTypes);
+                division, scheme, orderingAuthority, executingAgency, users, documentTypes);
         var submission = new ProjectSubmissionService(service, projects, validator, codes);
         when(projects.findByIdAndSubmissionStatus(id, ProjectSubmissionStatus.DRAFT)).thenReturn(Optional.of(draft));
         mvc = org.springframework.test.web.servlet.setup.MockMvcBuilders
@@ -99,11 +98,11 @@ class ProjectCreationServiceTest {
     void submitsHistoricalCompletedProjectWithOutstandingPayments() throws Exception {
         var key = UUID.randomUUID();
         for (MasterRepository<?> repo : java.util.List.<MasterRepository<?>>of(
-                division, projectType, scheme, orderingAuthority, executingAgency)) {
+                division, scheme, orderingAuthority, executingAgency)) {
             when(repo.existsByIdAndActiveTrue(key)).thenReturn(true);
         }
         draft.saveBasicInfo(new Project.BasicInfo(ProjectEntryType.EXISTING, true, "Road", null,
-                "2023-24", ProjectPriority.NORMAL, null, key, key, key, key, key), creator);
+                "2023-24", ProjectPriority.NORMAL, null, key, null, key, key, key), creator);
         draft.replaceLocations(java.util.List.of(new com.agro.projectmonitoring.entity.project.ProjectLocation(
                 "West Bengal", "Howrah", "Panchla", null, null, null, null, "Road", "711322",
                 null, null, true)), creator);
@@ -370,6 +369,27 @@ class ProjectCreationServiceTest {
         verify(projects, never()).saveAndFlush(any(Project.class));
     }
 
+    @Test
+    void optionalProjectTypeAcceptsFreeTextAndSupportsPartialUpdates() throws Exception {
+        save("""
+                {"version":3,"projectType":"  Rural irrigation / pilot  "}
+                """).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.projectType").value("Rural irrigation / pilot"));
+        save("{\"version\":3}").andExpect(jsonPath("$.data.projectType").value("Rural irrigation / pilot"));
+        save("""
+                {"version":3,"projectType":"%s"}
+                """.formatted("a".repeat(151))).andExpect(status().isBadRequest());
+        save("""
+                {"version":3,"projectType":"  "}
+                """).andExpect(status().isOk()).andExpect(jsonPath("$.data.projectType").doesNotExist());
+        save("""
+                {"version":3,"projectType":"Canal"}
+                """).andExpect(status().isOk());
+        save("""
+                {"version":3,"projectType":null}
+                """).andExpect(status().isOk()).andExpect(jsonPath("$.data.projectType").doesNotExist());
+    }
+
     private ResultActions save(String json) throws Exception {
         return mvc.perform(put("/api/v1/project-creation/{id}/basic-info", id)
                 .contentType(MediaType.APPLICATION_JSON).content(json));
@@ -380,8 +400,6 @@ class ProjectCreationServiceTest {
         when(actor.getRole()).thenReturn(Role.DEVELOPER_ADMIN);
         UUID divisionId = UUID.randomUUID();
         when(division.existsByIdAndActiveTrue(divisionId)).thenReturn(true);
-        UUID projectTypeId = UUID.randomUUID();
-        when(projectType.existsByIdAndActiveTrue(projectTypeId)).thenReturn(true);
         UUID schemeId = UUID.randomUUID();
         when(scheme.existsByIdAndActiveTrue(schemeId)).thenReturn(true);
         UUID orderingAuthorityId = UUID.randomUUID();
@@ -390,9 +408,9 @@ class ProjectCreationServiceTest {
         when(executingAgency.existsByIdAndActiveTrue(executingAgencyId)).thenReturn(true);
         save("""
                 {"version":3,"projectName":" Canal ","financialYear":"2022-23","legacyReference":"REF",
-                 "priority":"HIGH","description":"Work","divisionId":"%s","projectTypeId":"%s",
+                 "priority":"HIGH","description":"Work","divisionId":"%s","projectType":"New type",
                  "schemeId":"%s","orderingAuthorityId":"%s","executingAgencyId":"%s"}
-                """.formatted(divisionId, projectTypeId, schemeId, orderingAuthorityId, executingAgencyId))
+                """.formatted(divisionId, schemeId, orderingAuthorityId, executingAgencyId))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.projectName").value("Canal"))
                 .andExpect(jsonPath("$.data.csr").value(true))
                 .andExpect(jsonPath("$.data.entryType").value("EXISTING"))
@@ -411,7 +429,7 @@ class ProjectCreationServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"divisionId", "projectTypeId", "schemeId", "orderingAuthorityId", "executingAgencyId"})
+    @ValueSource(strings = {"divisionId", "schemeId", "orderingAuthorityId", "executingAgencyId"})
     void rejectsInactiveOrMissingMaster(String field) throws Exception {
         save("{\"version\":3,\"" + field + "\":\"" + UUID.randomUUID() + "\"}").andExpect(status().isBadRequest());
         verify(projects, never()).saveAndFlush(any(Project.class));

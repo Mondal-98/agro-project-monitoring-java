@@ -33,7 +33,8 @@ public class ProjectBasicInfoRequest {
     @Size(max = 500)
     private String description;
     private UUID divisionId;
-    private UUID projectTypeId;
+    @Size(max = 150)
+    private String projectType;
     private UUID schemeId;
     private UUID orderingAuthorityId;
     private UUID executingAgencyId;
@@ -52,7 +53,7 @@ public class ProjectBasicInfoRequest {
     @Getter(lombok.AccessLevel.NONE)
     private boolean divisionIdPresent;
     @Getter(lombok.AccessLevel.NONE)
-    private boolean projectTypeIdPresent;
+    private boolean projectTypePresent;
     @Getter(lombok.AccessLevel.NONE)
     private boolean schemeIdPresent;
     @Getter(lombok.AccessLevel.NONE)
@@ -114,13 +115,13 @@ public class ProjectBasicInfoRequest {
         return divisionIdPresent ? divisionId : current;
     }
 
-    public void setProjectTypeId(UUID value) {
-        projectTypeId = value;
-        projectTypeIdPresent = true;
+    public void setProjectType(String value) {
+        projectType = value == null || value.isBlank() ? null : value.strip();
+        projectTypePresent = true;
     }
 
-    public UUID resolveProjectTypeId(UUID current) {
-        return projectTypeIdPresent ? projectTypeId : current;
+    public String resolveProjectType(String current) {
+        return projectTypePresent ? projectType : current;
     }
 
     public void setSchemeId(UUID value) {

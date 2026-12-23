@@ -135,6 +135,33 @@ class ProjectLocationPersistenceTest {
         }
     }
 
+    @Test
+    void submittedActivityPersistsInOrderAndVersionsConsecutiveNotes() {
+        var config = new Configuration().addAnnotatedClass(Project.class)
+                .setProperty("hibernate.connection.url", "jdbc:h2:mem:activity_test;MODE=MySQL")
+                .setProperty("hibernate.hbm2ddl.auto", "create-drop");
+        try (var factory = config.buildSessionFactory()) {
+            UUID actor = UUID.randomUUID();
+            Project project = Project.draft("Bridge", ProjectEntryType.NEW, false, actor);
+            ReflectionTestUtils.setField(project, "createdAt", Instant.now());
+            ReflectionTestUtils.setField(project, "updatedAt", Instant.now());
+            project.submit("WBAIC-PRJ-2025-0001", actor);
+            factory.inTransaction(session -> session.persist(project));
+            for (String note : List.of("Started", "Site ready")) {
+                factory.inTransaction(session -> session.find(Project.class, project.getId()).recordActivity(
+                        new ProjectActivity(ProjectActivity.Action.PROGRESS, actor, Role.JE, Instant.now(),
+                                note, "Equipment", null, null, null, null, null, null)));
+            }
+            factory.inTransaction(session -> {
+                var saved = session.find(Project.class, project.getId());
+                assertEquals(project.getVersion() + 2, saved.getVersion());
+                assertEquals(List.of("Started", "Site ready"),
+                        saved.getActivity().stream().map(ProjectActivity::note).toList());
+                assertEquals(Role.JE, saved.getActivity().getLast().actorRole());
+            });
+        }
+    }
+
     private ProjectLocation site(String name, boolean primary) {
         return new ProjectLocation("West Bengal", "Howrah", null, null, null, null,
                 null, name, null, null, null, primary);

@@ -24,12 +24,11 @@ import static org.mockito.Mockito.*;
 class ProjectFormServiceTest {
     private final UserRepository users = mock(UserRepository.class);
     private final DivisionRepository divisions = mock(DivisionRepository.class);
-    private final ProjectTypeRepository projectTypes = mock(ProjectTypeRepository.class);
     private final SchemeRepository schemes = mock(SchemeRepository.class);
     private final OrderingAuthorityRepository orderingAuthorities = mock(OrderingAuthorityRepository.class);
     private final ExecutingAgencyRepository executingAgencies = mock(ExecutingAgencyRepository.class);
     private final DocumentTypeRepository documentTypes = mock(DocumentTypeRepository.class);
-    private final ProjectFormService service = new ProjectFormService(users, divisions, projectTypes,
+    private final ProjectFormService service = new ProjectFormService(users, divisions,
             schemes, orderingAuthorities, executingAgencies, documentTypes);
     private final UUID id = UUID.randomUUID();
     private final Jwt jwt = Jwt.withTokenValue("test").header("alg", "RS256")
@@ -51,18 +50,16 @@ class ProjectFormServiceTest {
         when(actor.getRole()).thenReturn(role);
         if (role != Role.CMD && role != Role.DEVELOPER_ADMIN) {
             assertThrows(ForbiddenOperationException.class, () -> service.options(jwt));
-            verifyNoInteractions(divisions, projectTypes, schemes, orderingAuthorities, executingAgencies, documentTypes);
+            verifyNoInteractions(divisions, schemes, orderingAuthorities, executingAgencies, documentTypes);
             return;
         }
         when(divisions.findByActiveTrueOrderByNameAscIdAsc()).thenReturn(options("Division"));
-        when(projectTypes.findByActiveTrueOrderByNameAscIdAsc()).thenReturn(options("ProjectType"));
         when(schemes.findByActiveTrueOrderByNameAscIdAsc()).thenReturn(options("Scheme"));
         when(orderingAuthorities.findByActiveTrueOrderByNameAscIdAsc()).thenReturn(options("OrderingAuthority"));
         when(executingAgencies.findByActiveTrueOrderByNameAscIdAsc()).thenReturn(options("ExecutingAgency"));
         when(documentTypes.findByActiveTrueOrderByNameAscIdAsc()).thenReturn(options("DocumentType"));
         var result = service.options(jwt);
         assertEquals(options("Division"), result.divisions());
-        assertEquals(options("ProjectType"), result.projectTypes());
         assertEquals(options("Scheme"), result.schemes());
         assertEquals(options("OrderingAuthority"), result.orderingAuthorities());
         assertEquals(options("ExecutingAgency"), result.executingAgencies());
@@ -84,7 +81,7 @@ class ProjectFormServiceTest {
         } else {
             assertThrows(ForbiddenOperationException.class, () -> service.metadata(jwt));
         }
-        verifyNoInteractions(divisions, projectTypes, schemes, orderingAuthorities, executingAgencies, documentTypes);
+        verifyNoInteractions(divisions, schemes, orderingAuthorities, executingAgencies, documentTypes);
     }
 
     @ParameterizedTest

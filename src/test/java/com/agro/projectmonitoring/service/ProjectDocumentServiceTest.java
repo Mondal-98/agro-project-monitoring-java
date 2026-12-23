@@ -55,7 +55,7 @@ class ProjectDocumentServiceTest {
         when(projects.findLockedByIdAndSubmissionStatus(id, ProjectSubmissionStatus.DRAFT)).thenReturn(Optional.of(draft));
         when(projects.findById(id)).thenReturn(Optional.of(draft));
         when(projects.saveAndFlush(draft)).thenReturn(draft);
-        var creation = new ProjectCreationService(projects, users, null, null, null, null, null, null);
+        var creation = new ProjectCreationService(projects, users, null, null, null, null, null);
         service = new ProjectDocumentService(creation, projects, types, jdbc);
         jdbc.execute("create table project_document_files (id char(36) primary key, content longblob not null)");
         try (var doc = new PDDocument(); var bytes = new ByteArrayOutputStream()) {

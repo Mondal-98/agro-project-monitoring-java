@@ -21,7 +21,6 @@ import java.util.List;
 public class ProjectFormService {
     private final UserRepository users;
     private final DivisionRepository divisions;
-    private final ProjectTypeRepository projectTypes;
     private final SchemeRepository schemes;
     private final OrderingAuthorityRepository orderingAuthorities;
     private final ExecutingAgencyRepository executingAgencies;
@@ -48,9 +47,12 @@ public class ProjectFormService {
 
     public ProjectFormOptionsResponse options(Jwt jwt) {
         requireFormAccess(jwt);
+        return activeOptions();
+    }
+
+    ProjectFormOptionsResponse activeOptions() {
         return new ProjectFormOptionsResponse(
                 divisions.findByActiveTrueOrderByNameAscIdAsc(),
-                projectTypes.findByActiveTrueOrderByNameAscIdAsc(),
                 schemes.findByActiveTrueOrderByNameAscIdAsc(),
                 orderingAuthorities.findByActiveTrueOrderByNameAscIdAsc(),
                 executingAgencies.findByActiveTrueOrderByNameAscIdAsc(),
