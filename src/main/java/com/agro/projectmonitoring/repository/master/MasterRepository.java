@@ -9,5 +9,7 @@ import java.util.UUID;
 
 @NoRepositoryBean
 public interface MasterRepository<T> extends JpaRepository<T, UUID> {
+    boolean existsByIdAndActiveTrue(UUID id);
+
     List<MasterOption> findByActiveTrueOrderByNameAscIdAsc();
 }

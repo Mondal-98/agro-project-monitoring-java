@@ -35,7 +35,7 @@ public class ProjectFormService {
 
     public List<OfficerOption> officers(Jwt jwt, Role role) {
         requireFormAccess(jwt);
-        if (role != Role.PROJECT_HEAD && role != Role.EE && role != Role.AE && role != Role.JE) {
+        if (role == null || !role.isProjectOfficer()) {
             throw new IllegalArgumentException("Select PROJECT_HEAD, EE, AE or JE");
         }
         return users.findByRoleAndStatusOrderByFullNameAscEmployeeCodeAsc(role, UserStatus.ACTIVE);

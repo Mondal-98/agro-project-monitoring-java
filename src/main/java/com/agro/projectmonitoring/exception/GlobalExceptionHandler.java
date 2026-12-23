@@ -16,6 +16,11 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    @ExceptionHandler(ProjectSubmissionException.class)
+    public ResponseEntity<ApiErrorResponse> invalidProject(ProjectSubmissionException ex, HttpServletRequest request) {
+        return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage(), request.getRequestURI(), ex.getErrors());
+    }
+
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ApiErrorResponse> handleNotFound(
             ResourceNotFoundException exception,
@@ -104,7 +109,22 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.UNAUTHORIZED, "Invalid user identity", request.getRequestURI(), null);
     }
 
-    @ExceptionHandler({org.springframework.http.converter.HttpMessageNotReadableException.class,
+    @ExceptionHandler(org.springframework.web.HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ApiErrorResponse> unsupportedMediaType(HttpServletRequest request) {
+        return buildResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Unsupported content type",
+                request.getRequestURI(), null);
+    }
+
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiErrorResponse> uploadTooLarge(HttpServletRequest request) {
+        return buildResponse(HttpStatus.valueOf(413), "Upload exceeds 15 MB per file or 64 MB per request",
+                request.getRequestURI(), null);
+    }
+
+    @ExceptionHandler({org.springframework.web.multipart.MultipartException.class,
+            org.springframework.web.multipart.support.MissingServletRequestPartException.class,
+            org.springframework.web.bind.MissingServletRequestParameterException.class,
+            org.springframework.http.converter.HttpMessageNotReadableException.class,
             org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class})
     public ResponseEntity<ApiErrorResponse> invalidInput(HttpServletRequest request) {
         return buildResponse(HttpStatus.BAD_REQUEST, "Invalid request value", request.getRequestURI(), null);
@@ -113,6 +133,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
     public ResponseEntity<ApiErrorResponse> conflict(HttpServletRequest request) {
         return buildResponse(HttpStatus.CONFLICT, "Data integrity conflict", request.getRequestURI(), null);
+    }
+
+    @ExceptionHandler(org.springframework.dao.OptimisticLockingFailureException.class)
+    public ResponseEntity<ApiErrorResponse> handleStaleVersion(
+            org.springframework.dao.OptimisticLockingFailureException exception, HttpServletRequest request) {
+        return buildResponse(HttpStatus.CONFLICT, "Record changed. Reload before saving.",
+                request.getRequestURI(), null);
     }
 
     @ExceptionHandler(Exception.class)

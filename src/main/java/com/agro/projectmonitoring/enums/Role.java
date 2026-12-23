@@ -6,6 +6,10 @@ import java.util.Set;
 public enum Role {
     CMD, DEVELOPER_ADMIN, PROJECT_HEAD, EE, AE, JE;
 
+    public boolean isProjectOfficer() {
+        return this == PROJECT_HEAD || this == EE || this == AE || this == JE;
+    }
+
     public boolean isGlobal() {
         return this == CMD || this == DEVELOPER_ADMIN;
     }

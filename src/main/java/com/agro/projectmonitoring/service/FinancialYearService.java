@@ -45,6 +45,12 @@ public class FinancialYearService {
         return new FinancialYearResponse(label(current), years);
     }
 
+    boolean isSelectable(String year) {
+        int current = financialYearStart(LocalDate.now(clock));
+        return IntStream.rangeClosed(startYear, current + futureYears)
+                .anyMatch(start -> label(start).equals(year));
+    }
+
     private static int financialYearStart(LocalDate date) {
         return date.getMonthValue() < 4 ? date.getYear() - 1 : date.getYear();
     }
